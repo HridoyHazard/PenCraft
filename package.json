@@ -1,6 +1,7 @@
 {
-  "name": "PenCraft",
-  "version": "1.0.0",
+  "name": "pencraft",
+  "version": "1.1.0",
+  "private": true,
   "type": "module",
   "description": "A full stack MERN application",
   "main": "server.js",
@@ -8,25 +9,41 @@
     "start": "node backend/server.js",
     "server": "nodemon backend/server.js",
     "client": "npm run dev --prefix frontend",
-    "data:import": "node backend/seeder",
-    "dev": "concurrently \"npm run server\" \"npm run client\""
+    "data:import": "node backend/seeder.js",
+    "data:destroy": "node backend/seeder.js --destroy",
+    "dev": "concurrently -k -n API,WEB -c green,cyan \"npm run server\" \"npm run client\"",
+    "build": "npm run build --prefix frontend",
+    "lint": "npm run lint --prefix frontend",
+    "test": "node --test \"backend/tests/*.test.js\" && npm run test --prefix frontend",
+    "test:backend": "node --test \"backend/tests/*.test.js\"",
+    "test:frontend": "npm run test --prefix frontend",
+    "test:integration": "node --test backend/tests/api.integration.test.js",
+    "test:e2e": "node scripts/e2e-smoke.mjs",
+    "db:memory": "node scripts/local-db.mjs",
+    "optimize:images": "node scripts/optimize-images.mjs",
+    "check": "npm run lint && npm run test && npm run build"
   },
   "author": "Tasnia",
   "license": "MIT",
   "dependencies": {
     "bcryptjs": "^2.4.3",
-    "body-parser": "^1.20.2",
-    "cookie-parser": "^1.4.6",
-    "cors": "^2.8.5",
-    "dotenv": "^16.0.3",
+    "compression": "^1.8.2",
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^16.4.7",
     "express": "^4.18.2",
     "express-async-handler": "^1.2.0",
-    "jsonwebtoken": "^9.0.0",
-    "mongoose": "^7.1.0",
-    "multer": "^1.4.5-lts.1"
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^9.0.0",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^7.8.0",
+    "multer": "^2.5.0"
   },
   "devDependencies": {
     "concurrently": "^8.0.1",
-    "nodemon": "^2.0.22"
+    "mongodb-memory-server-core": "^12.1.0",
+    "nodemon": "^3.1.14",
+    "playwright-core": "^1.66.1",
+    "sharp": "^0.35.6",
+    "supertest": "^7.3.2"
   }
 }

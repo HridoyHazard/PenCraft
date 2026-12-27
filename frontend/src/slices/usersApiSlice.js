@@ -1,5 +1,6 @@
 import { apiSlice } from "./apiSlice";
-const USERS_URL = "/api/users";
+
+const USERS_URL = "/users";
 
 export const userApiSlice = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
@@ -18,40 +19,32 @@ export const userApiSlice = apiSlice.injectEndpoints({
     }),
     register: builder.mutation({
       query: (data) => ({
-        url: `${USERS_URL}`,
+        url: USERS_URL,
         method: "POST",
         body: data,
       }),
     }),
     getUsers: builder.query({
-      query: () => ({
-        url: USERS_URL,
-        method: "GET",
-      }),
+      query: () => USERS_URL,
       providesTags: ["User"],
-      keepUnusedDataFor: 5,
     }),
-
     getUserById: builder.query({
-      query: (userId) => ({
-        url: `${USERS_URL}/${userId}`,
-        method: "GET",
-      }),
-      keepUnusedDataFor: 5,
+      query: (userId) => `${USERS_URL}/${userId}`,
+      providesTags: (_result, _error, userId) => [
+        { type: "User", id: userId },
+      ],
     }),
-
-    deleteUser: builder.mutation({
-      query: (userId) => ({
-        url: `${USERS_URL}/${userId}`,
-        method: "DELETE",
-      }),
+    getProfile: builder.query({
+      query: () => `${USERS_URL}/profile`,
+      providesTags: ["Profile"],
     }),
-    updateUser: builder.mutation({
+    updateProfile: builder.mutation({
       query: (data) => ({
         url: `${USERS_URL}/profile`,
         method: "PUT",
         body: data,
       }),
+      invalidatesTags: ["Profile", "User", "Article"],
     }),
   }),
 });
@@ -61,6 +54,7 @@ export const {
   useLogoutMutation,
   useGetUsersQuery,
   useGetUserByIdQuery,
+  useGetProfileQuery,
   useRegisterMutation,
-  useUpdateUserMutation,
+  useUpdateProfileMutation,
 } = userApiSlice;

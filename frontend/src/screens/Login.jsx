@@ -1,205 +1,140 @@
-import React, { useEffect } from "react";
-import { Link, useNavigate } from "react-router-dom";
 import { useState } from "react";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
-import { useLoginMutation } from "../slices/usersApiSlice";
-import { setCredentials } from "../slices/authSlice";
 import { toast } from "react-toastify";
+import AuthShell from "../components/AuthShell";
+import { ArrowRightIcon } from "../components/Icons";
+import Loader from "../components/Loader";
+import PasswordInput from "../components/PasswordInput";
+import useDocumentTitle from "../hooks/useDocumentTitle";
+import { setCredentials } from "../slices/authSlice";
+import { useLoginMutation } from "../slices/usersApiSlice";
+import { getErrorMessage } from "../utils/format";
+import { validateEmail } from "../utils/validation";
 
 const Login = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-
+  const [errors, setErrors] = useState({});
+  const [formError, setFormError] = useState("");
   const dispatch = useDispatch();
   const navigate = useNavigate();
-
+  const location = useLocation();
+  const { userInfo } = useSelector((state) => state.auth);
   const [login, { isLoading }] = useLoginMutation();
 
-  const { userInfo } = useSelector((state) => state.auth);
+  useDocumentTitle("Log in");
 
-  console.log(userInfo);
+  const from = location.state?.from;
+  const redirectTo = from ? `${from.pathname}${from.search || ""}` : "/";
 
-  useEffect(() => {
-    if (userInfo) {
-      navigate("/");
-    }
-  }, [navigate, userInfo]);
+  if (userInfo) {
+    return <Navigate to={redirectTo} replace />;
+  }
 
-  const submitHandler = async (e) => {
-    e.preventDefault();
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    setFormError("");
+
+    const nextErrors = {};
+    if (!validateEmail(email)) nextErrors.email = "Enter a valid email address";
+    if (!password) nextErrors.password = "Enter your password";
+    setErrors(nextErrors);
+
+    if (Object.keys(nextErrors).length) return;
+
     try {
-      const res = await login({ email, password }).unwrap();
-      dispatch(setCredentials({ ...res }));
-      toast.success("Logged in successfully");
-      navigate("/");
-    } catch (err) {
-      toast.error("Invalid credentials");
-      console.error(err);
+      const response = await login({ email: email.trim(), password }).unwrap();
+      dispatch(setCredentials(response));
+      toast.success(`Welcome back, ${response.name.split(" ")[0]}`);
+      navigate(redirectTo, { replace: true });
+    } catch (error) {
+      setFormError(getErrorMessage(error, "Invalid email or password"));
     }
   };
 
   return (
-    <div class="h-screen w-screen flex justify-center items-center dark:bg-gray-900">
-      <div class="grid gap-8">
-        <div
-          id="back-div"
-          class="bg-gradient-to-r from-blue-500 to-purple-500 rounded-[26px] m-4"
-        >
-          <div class="border-[20px] border-transparent rounded-[20px] dark:bg-gray-900 bg-white shadow-lg xl:p-10 2xl:p-10 lg:p-10 md:p-10 sm:p-2 m-2">
-            <h1 class="pt-8 pb-6 font-bold dark:text-gray-400 text-5xl text-center cursor-default">
-              Log in
-            </h1>
-            <form class="space-y-4" onSubmit={submitHandler}>
-              <div>
-                <label for="username" class="mb-2  dark:text-gray-400 text-lg">
-                  Email
-                </label>
-                <input
-                  id="username"
-                  class="border p-3 dark:bg-indigo-700 dark:text-gray-300  dark:border-gray-700 shadow-md placeholder:text-base focus:scale-105 ease-in-out duration-300 border-gray-300 rounded-lg w-full"
-                  type="email"
-                  placeholder="Enter Email"
-                  onChange={(e) => setEmail(e.target.value)}
-
-                  required
-                />
-              </div>
-              <div>
-                <label for="password" class="mb-2 dark:text-gray-400 text-lg">
-                  Password
-                </label>
-                <input
-                  id="password"
-                  class="border p-3 shadow-md dark:bg-indigo-700 dark:text-gray-300  dark:border-gray-700 placeholder:text-base focus:scale-105 ease-in-out duration-300 border-gray-300 rounded-lg w-full"
-                  type="password"
-                  placeholder="Password"
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                />
-              </div>
-              <Link
-                class="group text-blue-400 transition-all duration-100 ease-in-out"
-                href="#"
-              >
-                <span class="bg-left-bottom bg-gradient-to-r text-sm from-blue-400 to-blue-400 bg-[length:0%_2px] bg-no-repeat group-hover:bg-[length:100%_2px] transition-all duration-500 ease-out">
-                  Forget your password?
-                </span>
-              </Link>
-              <button
-                class="bg-gradient-to-r dark:text-gray-300 from-blue-500 to-purple-500 shadow-lg mt-6 p-2 text-white rounded-lg w-full hover:scale-105 hover:from-purple-500 hover:to-blue-500 transition duration-300 ease-in-out"
-                type="submit"
-              >
-                LOG IN
-              </button>
-            </form>
-            <div class="flex flex-col mt-4 items-center justify-center text-sm">
-              <h3 class="dark:text-gray-300">
-                Don't have an account?
-                <Link
-                  to="/signup"
-                  class="group text-blue-400 transition-all duration-100 ease-in-out"
-                  href="#"
-                >
-                  <span class="bg-left-bottom bg-gradient-to-r from-blue-400 to-blue-400 bg-[length:0%_2px] bg-no-repeat group-hover:bg-[length:100%_2px] transition-all duration-500 ease-out">
-                    Sign Up
-                  </span>
-                </Link>
-              </h3>
-            </div>
-            {/* <!-- Third Party Authentication Options --> */}
-            <div
-              id="third-party-auth"
-              class="flex items-center justify-center mt-5 flex-wrap"
-            >
-              <button
-                href="#"
-                class="hover:scale-105 ease-in-out duration-300 shadow-lg p-2 rounded-lg m-1"
-              >
-                <img
-                  class="max-w-[25px]"
-                  src="https://ucarecdn.com/8f25a2ba-bdcf-4ff1-b596-088f330416ef/"
-                  alt="Google"
-                />
-              </button>
-              <button
-                href="#"
-                class="hover:scale-105 ease-in-out duration-300 shadow-lg p-2 rounded-lg m-1"
-              >
-                <img
-                  class="max-w-[25px]"
-                  src="https://ucarecdn.com/95eebb9c-85cf-4d12-942f-3c40d7044dc6/"
-                  alt="Linkedin"
-                />
-              </button>
-              <button
-                href="#"
-                class="hover:scale-105 ease-in-out duration-300 shadow-lg p-2 rounded-lg m-1"
-              >
-                <img
-                  class="max-w-[25px] filter dark:invert"
-                  src="https://ucarecdn.com/be5b0ffd-85e8-4639-83a6-5162dfa15a16/"
-                  alt="Github"
-                />
-              </button>
-              <button
-                href="#"
-                class="hover:scale-105 ease-in-out duration-300 shadow-lg p-2 rounded-lg m-1"
-              >
-                <img
-                  class="max-w-[25px]"
-                  src="https://ucarecdn.com/6f56c0f1-c9c0-4d72-b44d-51a79ff38ea9/"
-                  alt="Facebook"
-                />
-              </button>
-              <button
-                href="#"
-                class="hover:scale-105 ease-in-out duration-300 shadow-lg p-2 rounded-lg m-1"
-              >
-                <img
-                  class="max-w-[25px] dark:gray-100"
-                  src="https://ucarecdn.com/82d7ca0a-c380-44c4-ba24-658723e2ab07/"
-                  alt="twitter"
-                />
-              </button>
-
-              <button
-                href="#"
-                class="hover:scale-105 ease-in-out duration-300 shadow-lg p-2 rounded-lg m-1"
-              >
-                <img
-                  class="max-w-[25px]"
-                  src="https://ucarecdn.com/3277d952-8e21-4aad-a2b7-d484dad531fb/"
-                  alt="apple"
-                />
-              </button>
-            </div>
-
-            <div class="text-gray-500 flex text-center flex-col mt-4 items-center text-sm">
-              <p class="cursor-default">
-                By signing in, you agree to our
-                <Link
-                  class="group text-blue-400 transition-all duration-100 ease-in-out"
-                  href="#"
-                >
-                  <span class="cursor-pointer bg-left-bottom bg-gradient-to-r from-blue-400 to-blue-400 bg-[length:0%_2px] bg-no-repeat group-hover:bg-[length:100%_2px] transition-all duration-500 ease-out">
-                    Terms
-                  </span>
-                </Link>
-                and
-                <Link
-                  class="group text-blue-400 transition-all duration-100 ease-in-out"
-                  href="#"
-                >
-                  <span class="cursor-pointer bg-left-bottom bg-gradient-to-r from-blue-400 to-blue-400 bg-[length:0%_2px] bg-no-repeat group-hover:bg-[length:100%_2px] transition-all duration-500 ease-out">
-                    Privacy Policy
-                  </span>
-                </Link>
-              </p>
-            </div>
+    <AuthShell
+      eyebrow="Welcome back"
+      title="Return to your desk."
+      intro="Sign in to continue reading, writing, and tending your stories."
+      footer={
+        <p>
+          New to PenCraft?{" "}
+          <Link
+            to="/signup"
+            state={location.state}
+            className="font-semibold text-clay-700 underline decoration-clay-500/40 underline-offset-4 transition hover:decoration-clay-500"
+          >
+            Create an account
+          </Link>
+        </p>
+      }
+    >
+      <form onSubmit={handleSubmit} noValidate className="space-y-5">
+        {formError && (
+          <div
+            role="alert"
+            className="rounded-xl border border-clay-500/25 bg-clay-50 px-4 py-3 text-sm font-medium text-clay-700"
+          >
+            {formError}
           </div>
+        )}
+
+        <div>
+          <label htmlFor="login-email" className="field-label">
+            Email address
+          </label>
+          <input
+            id="login-email"
+            name="email"
+            type="email"
+            inputMode="email"
+            autoComplete="email"
+            value={email}
+            onChange={(event) => {
+              setEmail(event.target.value);
+              if (errors.email) setErrors((current) => ({ ...current, email: "" }));
+            }}
+            placeholder="you@example.com"
+            required
+            aria-invalid={errors.email ? "true" : undefined}
+            aria-describedby={errors.email ? "login-email-error" : undefined}
+            className={`input ${errors.email ? "input-error" : ""}`}
+          />
+          {errors.email && (
+            <p id="login-email-error" className="field-error" role="alert">
+              {errors.email}
+            </p>
+          )}
         </div>
-      </div>
-    </div>
+
+        <PasswordInput
+          id="login-password"
+          name="password"
+          label="Password"
+          value={password}
+          onChange={(event) => {
+            setPassword(event.target.value);
+            if (errors.password) setErrors((current) => ({ ...current, password: "" }));
+          }}
+          autoComplete="current-password"
+          placeholder="Enter your password"
+          error={errors.password}
+        />
+
+        <button
+          type="submit"
+          className="btn-primary w-full"
+          disabled={isLoading}
+          aria-busy={isLoading}
+        >
+          {isLoading && <Loader label="Signing in" />}
+          {isLoading ? "Signing in…" : "Sign in"}
+          {!isLoading && <ArrowRightIcon className="h-4 w-4" />}
+        </button>
+      </form>
+    </AuthShell>
   );
 };
 

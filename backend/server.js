@@ -1,36 +1,35 @@
-import path from "path";
-import express from "express";
-import dotenv from "dotenv";
-dotenv.config();
+import mongoose from "mongoose";
+import app from "./app.js";
+import { validateEnv } from "./config/env.js";
 import connectDB from "./config/db.js";
-import cookieParser from "cookie-parser";
-import { notFound, errorHandler } from "./middleware/errorMiddleware.js";
-import userRoutes from "./routes/userRoutes.js";
-import articleRoutes from "./routes/articleRoutes.js";
-import uploadRoutes from "./routes/uploadRoutes.js";
 
-const port = process.env.PORT || 5000;
+const startServer = async () => {
+  try {
+    validateEnv();
+    await connectDB();
 
-connectDB();
+    const port = Number(process.env.PORT) || 5000;
+    const server = app.listen(port, () => {
+      console.log(`Server started on port ${port}`);
+    });
 
-const app = express();
+    let shuttingDown = false;
+    const shutdown = (signal) => {
+      if (shuttingDown) return;
+      shuttingDown = true;
+      console.log(`${signal} received, closing server`);
+      server.close(async () => {
+        await mongoose.disconnect();
+        process.exit(0);
+      });
+    };
 
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
-app.use(cookieParser());
+    process.on("SIGTERM", () => shutdown("SIGTERM"));
+    process.on("SIGINT", () => shutdown("SIGINT"));
+  } catch (error) {
+    console.error(`Unable to start server: ${error.message}`);
+    process.exit(1);
+  }
+};
 
-app.use("/api/users", userRoutes);
-app.use("/api/articles", articleRoutes);
-app.use("/api/upload", uploadRoutes);
-
-const __dirname = path.resolve();
-app.use("/api/uploads", express.static(path.join(__dirname, "/uploads")));
-
-app.get("/", (req, res) => {
-  res.send("API is running....");
-});
-
-app.use(notFound);
-app.use(errorHandler);
-
-app.listen(port, () => console.log(`Server started on port ${port}`));
+startServer();

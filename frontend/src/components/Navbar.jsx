@@ -1,177 +1,309 @@
-import React, { useEffect } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { useSelector, useDispatch } from "react-redux";
-import { useLogoutMutation } from "../slices/usersApiSlice";
-import { logout } from "../slices/authSlice";
+import { useEffect, useRef, useState } from "react";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
+import { useDispatch, useSelector } from "react-redux";
+import { toast } from "react-toastify";
 import pen from "../assets/pen.svg";
+import { logout } from "../slices/authSlice";
+import { useLogoutMutation } from "../slices/usersApiSlice";
+import { getErrorMessage } from "../utils/format";
+import {
+  ChevronDownIcon,
+  CloseIcon,
+  FileTextIcon,
+  LayoutIcon,
+  LogOutIcon,
+  MenuIcon,
+  PlusIcon,
+  UserIcon,
+} from "./Icons";
+import SafeImage from "./SafeImage";
+
+const primaryLinks = [
+  { to: "/", label: "Home", end: true },
+  { to: "/authors", label: "Authors" },
+  { to: "/about", label: "About" },
+  { to: "/contact", label: "Contact" },
+];
 
 const Navbar = () => {
-
   const { userInfo } = useSelector((state) => state.auth);
-
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [logoutApiCall, { isLoading: isLoggingOut }] = useLogoutMutation();
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const menuRef = useRef(null);
 
-  const [logoutApiCall] = useLogoutMutation();
+  useEffect(() => {
+    setMobileOpen(false);
+    setUserMenuOpen(false);
+  }, [location.pathname, location.search]);
+
+  useEffect(() => {
+    if (!userInfo) {
+      setMobileOpen(false);
+      setUserMenuOpen(false);
+    }
+  }, [userInfo]);
+
+  useEffect(() => {
+    if (!userMenuOpen) return undefined;
+
+    const handlePointerDown = (event) => {
+      if (menuRef.current && !menuRef.current.contains(event.target)) {
+        setUserMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") setUserMenuOpen(false);
+    };
+
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [userMenuOpen]);
 
   const handleLogout = async () => {
     try {
       await logoutApiCall().unwrap();
       dispatch(logout());
-      navigate("/login");
-    } catch (err) {
-      console.error(err);
+      setMobileOpen(false);
+      setUserMenuOpen(false);
+      toast.success("Signed out");
+      navigate("/");
+    } catch (error) {
+      toast.error(
+        getErrorMessage(error, "Unable to sign out right now. Please try again.")
+      );
     }
   };
 
+  const desktopLinkClass = ({ isActive }) =>
+    `nav-link ${isActive ? "text-ink" : ""}`;
+  const mobileLinkClass = ({ isActive }) =>
+    `block rounded-xl px-4 py-3 text-base font-medium transition ${
+      isActive
+        ? "bg-ink text-paper-50"
+        : "text-ink-700 hover:bg-paper-100"
+    }`;
+
   return (
-    <nav class="bg-white border-gray-200 dark:bg-gray-900">
-      <div class="max-w-screen-xl flex flex-wrap items-center justify-between mx-auto p-4">
+    <header className="sticky top-0 z-50 border-b border-ink/10 bg-paper-50/90 backdrop-blur-md">
+      <div className="container-page flex h-[4.5rem] items-center justify-between gap-4">
         <Link
           to="/"
-          class="flex items-center space-x-3 rtl:space-x-reverse"
+          className="flex shrink-0 items-center gap-2.5 rounded-lg"
+          aria-label="PenCraft home"
         >
-          <img
-            src={pen}
-            class="h-8"
-          />
-          <span class="self-center text-2xl font-semibold whitespace-nowrap dark:text-white">
-            PenCraft
+          <img src={pen} alt="" className="h-9 w-9" width="36" height="36" />
+          <span className="font-display text-2xl font-semibold tracking-[-0.02em] text-ink">
+            Pen<span className="italic text-clay-600">Craft</span>
           </span>
         </Link>
-        <button
-          data-collapse-toggle="navbar-default"
-          type="button"
-          class="inline-flex items-center p-2 w-10 h-10 justify-center text-sm text-gray-500 rounded-lg md:hidden hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-gray-200 dark:text-gray-400 dark:hover:bg-gray-700 dark:focus:ring-gray-600"
-          aria-controls="navbar-default"
-          aria-expanded="false"
-        >
-          <span class="sr-only">Open main menu</span>
-          <svg
-            class="w-5 h-5"
-            aria-hidden="true"
-            xmlns="http://www.w3.org/2000/svg"
-            fill="none"
-            viewBox="0 0 17 14"
-          >
-            <path
-              stroke="currentColor"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M1 1h15M1 7h15M1 13h15"
-            />
-          </svg>
-        </button>
-        <div class="hidden w-full md:block md:w-auto" id="navbar-default">
-          <ul class="font-medium flex flex-col p-4 md:p-0 mt-4 border border-gray-100 rounded-lg bg-gray-50 md:flex-row md:space-x-8 rtl:space-x-reverse md:mt-0 md:border-0 md:bg-white dark:bg-gray-800 md:dark:bg-gray-900 dark:border-gray-700">
-            <li>
-              <Link
-                to={"/"}
-                class="block py-2 px-3 text-gray-900 rounded hover:bg-gray-100 md:hover:bg-transparent md:border-0 md:hover:text-blue-700 md:p-0 dark:text-white md:dark:hover:text-blue-500 dark:hover:bg-gray-700 dark:hover:text-white md:dark:hover:bg-transparent"
-                aria-current="page"
-              >
-                Home
-              </Link>
-            </li>
-            <li>
-              <Link
-                to={"/authors"}
-                class="block py-2 px-3 text-gray-900 rounded hover:bg-gray-100 md:hover:bg-transparent md:border-0 md:hover:text-blue-700 md:p-0 dark:text-white md:dark:hover:text-blue-500 dark:hover:bg-gray-700 dark:hover:text-white md:dark:hover:bg-transparent"
-              >
-                AuthorList
-              </Link>
-            </li>
-            <li>
-              <Link
-                to={"/about"}
-                class="block py-2 px-3 text-gray-900 rounded hover:bg-gray-100 md:hover:bg-transparent md:border-0 md:hover:text-blue-700 md:p-0 dark:text-white md:dark:hover:text-blue-500 dark:hover:bg-gray-700 dark:hover:text-white md:dark:hover:bg-transparent"
-              >
-                About Us
-              </Link>
-            </li>
-            <li>
-              <Link
-                to={"/contact"}
-                class="block py-2 px-3 text-gray-900 rounded hover:bg-gray-100 md:hover:bg-transparent md:border-0 md:hover:text-blue-700 md:p-0 dark:text-white md:dark:hover:text-blue-500 dark:hover:bg-gray-700 dark:hover:text-white md:dark:hover:bg-transparent"
-              >
-                Contact Us
-              </Link>
-            </li>
-            {userInfo ? (
-              <li>
-                <button
-                  id="dropdownDefaultButton"
-                  data-dropdown-toggle="dropdown"
-                  class="py-2 px-3 text-gray-900 rounded hover:bg-gray-100 md:hover:bg-transparent md:border-0 md:hover:text-blue-700 md:p-0 dark:text-white md:dark:hover:text-blue-500 dark:hover:bg-gray-700 inline-flex items-center dark:hover:text-white md:dark:hover:bg-transparent"
-                  type="button"
-                >
-                  {userInfo.name}
-                  <svg
-                    class="w-2.5 h-2.5 ms-3"
-                    aria-hidden="true"
-                    xmlns="http://www.w3.org/2000/svg"
-                    fill="none"
-                    viewBox="0 0 10 6"
-                  >
-                    <path
-                      stroke="currentColor"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth="2"
-                      d="m1 1 4 4 4-4"
-                    />
-                  </svg>
-                </button>
-              </li>
-            ) : (
-              <>
-                <li>
-                  <Link
-                    to={"/login"}
-                    class="block py-2 px-3 text-gray-900 rounded hover:bg-gray-100 md:hover:bg-transparent md:border-0 md:hover:text-blue-700 md:p-0 dark:text-white md:dark:hover:text-blue-500 dark:hover:bg-gray-700 dark:hover:text-white md:dark:hover:bg-transparent"
-                  >
-                    Login
-                  </Link>
-                </li>
-              </>
-            )}
 
-            <div
-              id="dropdown"
-              class="z-10 hidden bg-white divide-y divide-gray-100 rounded-lg shadow w-44 dark:bg-gray-700"
+        <nav aria-label="Primary" className="hidden items-center gap-7 md:flex">
+          {primaryLinks.map((link) => (
+            <NavLink
+              key={link.to}
+              to={link.to}
+              end={link.end}
+              className={desktopLinkClass}
             >
-              <ul
-                class="py-2 text-sm text-gray-700 dark:text-gray-200"
-                aria-labelledby="dropdownDefaultButton"
-              >
-                <li>
-                  <Link
-                    to={"/dashboard"}
-                    class="block px-4 py-2 hover:bg-gray-100
-                    dark:hover:bg-gray-600 dark:hover:text-white"
-                  >
-                    {" "}
-                    Dashboard
-                  </Link>
-                </li>
+              {link.label}
+            </NavLink>
+          ))}
+        </nav>
 
-                <li>
-                  <button
-                    onClick={handleLogout}
-                    class="block px-4 py-2 hover:bg-gray-100
-                    dark:hover:bg-gray-600 dark:hover:text-white"
+        <div className="hidden items-center gap-2 md:flex">
+          {userInfo ? (
+            <>
+              <Link to="/create" className="btn-ghost">
+                <PlusIcon className="h-4 w-4" />
+                Write
+              </Link>
+              <div className="relative" ref={menuRef}>
+                <button
+                  type="button"
+                  className="flex items-center gap-2 rounded-full border border-ink/15 bg-white/60 py-1.5 pl-1.5 pr-3 text-sm font-semibold text-ink transition hover:border-ink/35 hover:bg-white"
+                  onClick={() => setUserMenuOpen((open) => !open)}
+                  aria-expanded={userMenuOpen}
+                  aria-haspopup="menu"
+                  aria-controls="user-menu"
+                >
+                  <SafeImage
+                    src={userInfo.avatar}
+                    fallback="/images/avatar-default.svg"
+                    alt=""
+                    className="h-8 w-8 rounded-full object-cover"
+                  />
+                  <span className="max-w-[8rem] truncate">{userInfo.name}</span>
+                  <ChevronDownIcon
+                    className={`h-4 w-4 text-ink-500 transition ${
+                      userMenuOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+
+                {userMenuOpen && (
+                  <div
+                    id="user-menu"
+                    role="menu"
+                    className="animate-rise absolute right-0 mt-2 w-60 rounded-2xl border border-ink/10 bg-paper-50 p-2 shadow-lift"
                   >
-                    {" "}
-                    Sign out
-                  </button>
-                </li>
-              </ul>
-            </div>
-          </ul>
+                    <div className="border-b border-ink/10 px-3 pb-3 pt-2">
+                      <p className="truncate text-sm font-semibold text-ink">
+                        {userInfo.name}
+                      </p>
+                      <p className="truncate text-xs text-ink-400">
+                        {userInfo.email}
+                      </p>
+                    </div>
+                    <Link
+                      to="/dashboard"
+                      role="menuitem"
+                      className="mt-1 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-ink-700 transition hover:bg-paper-100 hover:text-ink"
+                    >
+                      <LayoutIcon className="h-4 w-4" />
+                      Dashboard
+                    </Link>
+                    <Link
+                      to="/dashboard/articles"
+                      role="menuitem"
+                      className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-ink-700 transition hover:bg-paper-100 hover:text-ink"
+                    >
+                      <FileTextIcon className="h-4 w-4" />
+                      Your stories
+                    </Link>
+                    <Link
+                      to="/dashboard/profile"
+                      role="menuitem"
+                      className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-ink-700 transition hover:bg-paper-100 hover:text-ink"
+                    >
+                      <UserIcon className="h-4 w-4" />
+                      Profile settings
+                    </Link>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={handleLogout}
+                      disabled={isLoggingOut}
+                      className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-clay-700 transition hover:bg-clay-50 disabled:opacity-60"
+                    >
+                      <LogOutIcon className="h-4 w-4" />
+                      {isLoggingOut ? "Signing out…" : "Sign out"}
+                    </button>
+                  </div>
+                )}
+              </div>
+            </>
+          ) : (
+            <>
+              <Link to="/login" className="btn-ghost">
+                Log in
+              </Link>
+              <Link to="/signup" className="btn-primary">
+                Join PenCraft
+              </Link>
+            </>
+          )}
         </div>
+
+        <button
+          type="button"
+          className="icon-btn md:hidden"
+          onClick={() => setMobileOpen((open) => !open)}
+          aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
+          aria-expanded={mobileOpen}
+          aria-controls="mobile-nav"
+        >
+          {mobileOpen ? <CloseIcon /> : <MenuIcon />}
+        </button>
       </div>
-    </nav>
+
+      {mobileOpen && (
+        <div
+          id="mobile-nav"
+          className="max-h-[calc(100dvh-4.5rem)] overflow-y-auto border-t border-ink/10 bg-paper-50 md:hidden"
+        >
+          <nav aria-label="Mobile" className="container-page flex flex-col gap-1 py-4">
+            {primaryLinks.map((link) => (
+              <NavLink
+                key={link.to}
+                to={link.to}
+                end={link.end}
+                className={mobileLinkClass}
+              >
+                {link.label}
+              </NavLink>
+            ))}
+
+            <div className="my-3 border-t border-ink/10" />
+
+            {userInfo ? (
+              <>
+                <div className="mb-2 flex items-center gap-3 px-2 py-2">
+                  <SafeImage
+                    src={userInfo.avatar}
+                    fallback="/images/avatar-default.svg"
+                    alt=""
+                    className="h-10 w-10 rounded-full object-cover"
+                  />
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-ink">
+                      {userInfo.name}
+                    </p>
+                    <p className="truncate text-xs text-ink-400">
+                      {userInfo.email}
+                    </p>
+                  </div>
+                </div>
+                <Link to="/create" className="btn-primary mb-2 w-full">
+                  <PlusIcon className="h-4 w-4" />
+                  Write a story
+                </Link>
+                <Link to="/dashboard" className={mobileLinkClass({ isActive: false })}>
+                  Dashboard
+                </Link>
+                <Link
+                  to="/dashboard/articles"
+                  className={mobileLinkClass({ isActive: false })}
+                >
+                  Your stories
+                </Link>
+                <Link
+                  to="/dashboard/profile"
+                  className={mobileLinkClass({ isActive: false })}
+                >
+                  Profile settings
+                </Link>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  disabled={isLoggingOut}
+                  className="mt-2 flex items-center gap-2 rounded-xl px-4 py-3 text-left text-base font-medium text-clay-700 transition hover:bg-clay-50 disabled:opacity-60"
+                >
+                  <LogOutIcon />
+                  {isLoggingOut ? "Signing out…" : "Sign out"}
+                </button>
+              </>
+            ) : (
+              <div className="grid grid-cols-2 gap-3">
+                <Link to="/login" className="btn-secondary justify-center">
+                  Log in
+                </Link>
+                <Link to="/signup" className="btn-primary justify-center">
+                  Join PenCraft
+                </Link>
+              </div>
+            )}
+          </nav>
+        </div>
+      )}
+    </header>
   );
 };
 

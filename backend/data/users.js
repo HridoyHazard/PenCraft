@@ -1,31 +1,27 @@
-import bcrypt from "bcryptjs";
-
+// Demo profiles for local development. Passwords are supplied by SEED_PASSWORD
+// at seed time so no default credential is committed to source control.
 const users = [
   {
     name: "Diego Jota",
     email: "jota@mmail.com",
-    password: bcrypt.hashSync("123456", 10),
     bio: "Hello, I am Diego Jota",
     avatar: "/images/jota.png",
   },
   {
     name: "John Doe",
     email: "john@gmail.com",
-    password: bcrypt.hashSync("123", 10),
     bio: "Hello, I am John Doe",
     avatar: "/images/john.png",
   },
   {
     name: "Kering Kante",
     email: "kante@gmail.com",
-    password: bcrypt.hashSync("123", 10),
-    bio: "Hello, I am Kante",
+    bio: "Hello, I am Kering Kante",
     avatar: "/images/kante.png",
   },
   {
     name: "Mason Mount",
     email: "mason@gmail.com",
-    password: bcrypt.hashSync("123", 10),
     bio: "Hello, I am Mason Mount",
     avatar: "/images/mount.png",
   },

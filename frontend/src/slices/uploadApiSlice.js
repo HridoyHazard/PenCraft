@@ -1,11 +1,12 @@
 import { apiSlice } from "./apiSlice";
-const UPLOAD_URL = "/api/upload";
+
+const UPLOAD_URL = "/upload";
 
 export const uploadApiSlice = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     uploadImage: builder.mutation({
       query: (data) => ({
-        url: `${UPLOAD_URL}`,
+        url: UPLOAD_URL,
         method: "POST",
         body: data,
       }),

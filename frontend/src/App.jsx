@@ -1,53 +1,86 @@
-import { Routes, Route } from "react-router-dom";
+import { lazy, Suspense } from "react";
+import { Navigate, Route, Routes } from "react-router-dom";
 import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
-import HomeScreen from "./screens/HomeScreen";
-import ProfileScreen from "./screens/ProfileScreen.jsx";
-import PrivateRoute from "./components/PrivateRoute.jsx";
-import Navbar from "./components/Navbar.jsx";
-import Login from "./screens/Login.jsx";
-import Register from "./screens/Register.jsx";
-import AuthorList from "./screens/AuthorList.jsx";
-import AuthorProfile from "./screens/AuthorProfile.jsx";
-import CreateArticle from "./screens/CreateArticle.jsx";
-import ArticleList from "./screens/ArticleList.jsx";
-import ArticleEdit from "./screens/ArticleEdit.jsx";
-import ViewArticle from "./screens/ViewArticle.jsx";
-import Dashboard from "./screens/Dashboard/Dashboard.jsx";
-import Layout from "./screens/Dashboard/Layout.jsx";
-import AboutUs from "./screens/AboutUs.jsx";
-import ContactUs from "./screens/ContactUs.jsx";
-import Footer from "./components/Footer.jsx";
+import ErrorBoundary from "./components/ErrorBoundary";
+import Footer from "./components/Footer";
+import { PageLoader } from "./components/Loader";
+import Navbar from "./components/Navbar";
+import PrivateRoute from "./components/PrivateRoute";
+import ScrollToTop from "./components/ScrollToTop";
 
-const App = () => {
-  return (
-    <>
-      <ToastContainer />
-      <Navbar />
-      <Routes>
-        <Route index={true} path="/" element={<HomeScreen />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/signup" element={<Register />} />
-        <Route path="/authors" element={<AuthorList />} />
-        <Route path="/about" element={<AboutUs />} />
-        <Route path="/contact" element={<ContactUs />} />
-        <Route path="" element={<PrivateRoute />}>
+const HomeScreen = lazy(() => import("./screens/HomeScreen"));
+const Login = lazy(() => import("./screens/Login"));
+const Register = lazy(() => import("./screens/Register"));
+const AuthorList = lazy(() => import("./screens/AuthorList"));
+const AuthorProfile = lazy(() => import("./screens/AuthorProfile"));
+const AboutUs = lazy(() => import("./screens/AboutUs"));
+const ContactUs = lazy(() => import("./screens/ContactUs"));
+const CreateArticle = lazy(() => import("./screens/CreateArticle"));
+const ArticleEdit = lazy(() => import("./screens/ArticleEdit"));
+const ViewArticle = lazy(() => import("./screens/ViewArticle"));
+const DashboardLayout = lazy(() => import("./screens/Dashboard/Layout"));
+const Dashboard = lazy(() => import("./screens/Dashboard/Dashboard"));
+const ArticleList = lazy(() => import("./screens/ArticleList"));
+const ProfileScreen = lazy(() => import("./screens/ProfileScreen"));
+const LegalPage = lazy(() => import("./screens/LegalPage"));
+const NotFound = lazy(() => import("./screens/NotFound"));
+
+const App = () => (
+  <ErrorBoundary>
+    <ScrollToTop />
+    <a
+      href="#main-content"
+      className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-full focus:bg-ink focus:px-5 focus:py-3 focus:text-sm focus:font-semibold focus:text-paper-50"
+    >
+      Skip to content
+    </a>
+    <Navbar />
+    <main id="main-content" className="min-h-[60vh]">
+      <Suspense fallback={<PageLoader />}>
+        <Routes>
+          <Route path="/" element={<HomeScreen />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/signup" element={<Register />} />
+          <Route path="/authors" element={<AuthorList />} />
           <Route path="/authors/:id" element={<AuthorProfile />} />
-          <Route path="/create" element={<CreateArticle />} />
-          <Route path="/article/:id/edit" element={<ArticleEdit />} />
-          <Route exact path="/dashboard" element={<Layout />}>
-            <Route index element={<Dashboard />} />
-            <Route path="articlelist" element={<ArticleList />} />
-            <Route path="profile" element={<ProfileScreen />} />
+          <Route path="/article/view/:id" element={<ViewArticle />} />
+          <Route path="/about" element={<AboutUs />} />
+          <Route path="/contact" element={<ContactUs />} />
+          <Route path="/privacy" element={<LegalPage kind="privacy" />} />
+          <Route path="/terms" element={<LegalPage kind="terms" />} />
+
+          <Route element={<PrivateRoute />}>
+            <Route path="/create" element={<CreateArticle />} />
+            <Route path="/article/:id/edit" element={<ArticleEdit />} />
+            <Route path="/dashboard" element={<DashboardLayout />}>
+              <Route index element={<Dashboard />} />
+              <Route path="articles" element={<ArticleList />} />
+              <Route path="profile" element={<ProfileScreen />} />
+              <Route
+                path="articlelist"
+                element={<Navigate to="/dashboard/articles" replace />}
+              />
+            </Route>
           </Route>
-        </Route>
 
-        <Route path="/article/view/:id" element={<ViewArticle />} />
-
-        <Route path="" element={<PrivateRoute />}></Route>
-      </Routes>
-    </>
-  );
-};
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </Suspense>
+    </main>
+    <Footer />
+    <ToastContainer
+      position="bottom-right"
+      autoClose={3500}
+      newestOnTop
+      closeOnClick
+      pauseOnFocusLoss
+      pauseOnHover
+      draggable
+      limit={3}
+      theme="light"
+    />
+  </ErrorBoundary>
+);
 
 export default App;

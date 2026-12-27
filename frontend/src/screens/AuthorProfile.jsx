@@ -1,136 +1,185 @@
-import React from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { useGetUserByIdQuery } from "../slices/usersApiSlice";
+import { useSelector } from "react-redux";
+import ArticleCard from "../components/ArticleCard";
+import EmptyState from "../components/EmptyState";
+import ErrorState from "../components/ErrorState";
+import { ArrowLeftIcon, EditIcon, FileTextIcon } from "../components/Icons";
+import { PageLoader } from "../components/Loader";
+import Pagination from "../components/Pagination";
+import SafeImage from "../components/SafeImage";
+import { ArticleGridSkeleton } from "../components/Skeletons";
+import useDocumentTitle from "../hooks/useDocumentTitle";
 import { useGetArticleByAuthorIdQuery } from "../slices/articleApiSlice";
-import Article from "../components/Article";
-import Loader from "../components/Loader";
+import { useGetUserByIdQuery } from "../slices/usersApiSlice";
+import { getErrorMessage } from "../utils/format";
+
+const PAGE_SIZE = 6;
 
 const AuthorProfile = () => {
   const { id: userId } = useParams();
+  const { userInfo } = useSelector((state) => state.auth);
+  const [page, setPage] = useState(1);
 
-  const { data, isLoading } = useGetUserByIdQuery(userId);
+  useEffect(() => {
+    setPage(1);
+  }, [userId]);
 
-  const { data: articles, isLoading: isLoadingArticles } =
-    useGetArticleByAuthorIdQuery(userId);
+  const {
+    data: author,
+    isLoading,
+    error,
+    refetch,
+  } = useGetUserByIdQuery(userId);
+  const {
+    data: articleData,
+    isLoading: isLoadingArticles,
+    isFetching: isFetchingArticles,
+    error: articlesError,
+    refetch: refetchArticles,
+  } = useGetArticleByAuthorIdQuery(
+    { authorId: userId, page, limit: PAGE_SIZE },
+    { skip: !userId }
+  );
+
+  useDocumentTitle(author ? `${author.name} · Author` : "Author");
+
+  if (isLoading) return <PageLoader label="Loading author profile" />;
+
+  if (error || !author) {
+    return (
+      <div className="container-page py-16">
+        <ErrorState
+          title="We couldn't find that author"
+          message={getErrorMessage(error, "This author may no longer be available.")}
+          onRetry={refetch}
+        />
+        <div className="mt-6 text-center">
+          <Link to="/authors" className="btn-secondary">
+            <ArrowLeftIcon className="h-4 w-4" />
+            Browse all authors
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  const articles = articleData?.articles || [];
+  const isOwnProfile = userInfo?._id === author._id;
+  const totalStories = articleData?.total ?? 0;
+
+  const changePage = (nextPage) => {
+    setPage(nextPage);
+    document
+      .getElementById("author-works")
+      ?.scrollIntoView({ behavior: "smooth" });
+  };
 
   return (
     <>
-      {isLoading ? (
-        <Loader />
-      ) : (
-        <>
-          <div class="max-w-7xl mx-auto my-8 px-2">
-            <div class="flex justify-center text-2xl md:text-3xl font-bold">
-              <div class="relative w-full max-w-2xl my-8 md:my-16 flex flex-col items-start space-y-4 sm:flex-row sm:space-y-0 sm:space-x-6 px-4 py-8 border-2 border-dashed border-gray-400 dark:border-gray-400 shadow-lg rounded-lg">
-                <span class="absolute text-xs font-medium top-0 left-0 rounded-br-lg rounded-tl-lg px-2 py-1 bg-primary-100 dark:bg-gray-900 dark:text-gray-300 border-gray-400 dark:border-gray-400 border-b-2 border-r-2 border-dashed ">
-                  author
-                </span>
+      <section className="border-b border-ink/10 bg-paper-100/55">
+        <div className="container-page py-10 sm:py-14">
+          <Link
+            to="/authors"
+            className="mb-8 inline-flex items-center gap-2 text-sm font-medium text-ink-500 transition hover:text-clay-700"
+          >
+            <ArrowLeftIcon className="h-4 w-4" />
+            All authors
+          </Link>
 
-                <div class="w-full flex justify-center sm:justify-start sm:w-auto">
-                  <img
-                    class="object-cover h-72 mt-3 mr-3 rounded-md"
-                    src={data.avatar}
-                  />
-                </div>
-
-                <div class="w-full sm:w-auto flex flex-col items-center sm:items-start">
-                  <p class="font-display mb-2 text-2xl font-semibold text-black">
-                    {data.name}
-                  </p>
-
-                  <div class="mb-4 md:text-lg text-gray-400">
-                    <p>{data.bio}</p>
-                  </div>
-
-                  <div class="pt-8 pb-2">
-                    <button class="bg-green-700 hover:bg-green-900 text-white font-bold py-1 px-4 rounded-full">
-                      Get In Touch
-                    </button>
-                  </div>
-                  <div class="mt-6 pb-16 lg:pb-0 w-4/5 lg:w-full mx-auto flex flex-wrap items-center justify-between">
-                    <Link
-                      class="link"
-                      href="#"
-                      data-tippy-content="@facebook_handle"
-                    >
-                      <svg
-                        class="h-6 fill-current text-gray-600 hover:text-green-700"
-                        role="img"
-                        viewBox="0 0 24 24"
-                        xmlns="http://www.w3.org/2000/svg"
-                      >
-                        <title>Facebook</title>
-                        <path d="M22.676 0H1.324C.593 0 0 .593 0 1.324v21.352C0 23.408.593 24 1.324 24h11.494v-9.294H9.689v-3.621h3.129V8.41c0-3.099 1.894-4.785 4.659-4.785 1.325 0 2.464.097 2.796.141v3.24h-1.921c-1.5 0-1.792.721-1.792 1.771v2.311h3.584l-.465 3.63H16.56V24h6.115c.733 0 1.325-.592 1.325-1.324V1.324C24 .593 23.408 0 22.676 0" />
-                      </svg>
-                    </Link>
-                    <Link
-                      class="link"
-                      href="#"
-                      data-tippy-content="@twitter_handle"
-                    >
-                      <svg
-                        class="h-6 fill-current text-gray-600 hover:text-green-700"
-                        role="img"
-                        viewBox="0 0 24 24"
-                        xmlns="http://www.w3.org/2000/svg"
-                      >
-                        <title>Twitter</title>
-                        <path d="M23.954 4.569c-.885.389-1.83.654-2.825.775 1.014-.611 1.794-1.574 2.163-2.723-.951.555-2.005.959-3.127 1.184-.896-.959-2.173-1.559-3.591-1.559-2.717 0-4.92 2.203-4.92 4.917 0 .39.045.765.127 1.124C7.691 8.094 4.066 6.13 1.64 3.161c-.427.722-.666 1.561-.666 2.475 0 1.71.87 3.213 2.188 4.096-.807-.026-1.566-.248-2.228-.616v.061c0 2.385 1.693 4.374 3.946 4.827-.413.111-.849.171-1.296.171-.314 0-.615-.03-.916-.086.631 1.953 2.445 3.377 4.604 3.417-1.68 1.319-3.809 2.105-6.102 2.105-.39 0-.779-.023-1.17-.067 2.189 1.394 4.768 2.209 7.557 2.209 9.054 0 13.999-7.496 13.999-13.986 0-.209 0-.42-.015-.63.961-.689 1.8-1.56 2.46-2.548l-.047-.02z" />
-                      </svg>
-                    </Link>
-
-                    <Link
-                      class="link"
-                      href="#"
-                      data-tippy-content="@instagram_handle"
-                    >
-                      <svg
-                        class="h-6 fill-current text-gray-600 hover:text-green-700"
-                        role="img"
-                        viewBox="0 0 24 24"
-                        xmlns="http://www.w3.org/2000/svg"
-                      >
-                        <title>Instagram</title>
-                        <path d="M12 0C8.74 0 8.333.015 7.053.072 5.775.132 4.905.333 4.14.63c-.789.306-1.459.717-2.126 1.384S.935 3.35.63 4.14C.333 4.905.131 5.775.072 7.053.012 8.333 0 8.74 0 12s.015 3.667.072 4.947c.06 1.277.261 2.148.558 2.913.306.788.717 1.459 1.384 2.126.667.666 1.336 1.079 2.126 1.384.766.296 1.636.499 2.913.558C8.333 23.988 8.74 24 12 24s3.667-.015 4.947-.072c1.277-.06 2.148-.262 2.913-.558.788-.306 1.459-.718 2.126-1.384.666-.667 1.079-1.335 1.384-2.126.296-.765.499-1.636.558-2.913.06-1.28.072-1.687.072-4.947s-.015-3.667-.072-4.947c-.06-1.277-.262-2.149-.558-2.913-.306-.789-.718-1.459-1.384-2.126C21.319 1.347 20.651.935 19.86.63c-.765-.297-1.636-.499-2.913-.558C15.667.012 15.26 0 12 0zm0 2.16c3.203 0 3.585.016 4.85.071 1.17.055 1.805.249 2.227.415.562.217.96.477 1.382.896.419.42.679.819.896 1.381.164.422.36 1.057.413 2.227.057 1.266.07 1.646.07 4.85s-.015 3.585-.074 4.85c-.061 1.17-.256 1.805-.421 2.227-.224.562-.479.96-.899 1.382-.419.419-.824.679-1.38.896-.42.164-1.065.36-2.235.413-1.274.057-1.649.07-4.859.07-3.211 0-3.586-.015-4.859-.074-1.171-.061-1.816-.256-2.236-.421-.569-.224-.96-.479-1.379-.899-.421-.419-.69-.824-.9-1.38-.165-.42-.359-1.065-.42-2.235-.045-1.26-.061-1.649-.061-4.844 0-3.196.016-3.586.061-4.861.061-1.17.255-1.814.42-2.234.21-.57.479-.96.9-1.381.419-.419.81-.689 1.379-.898.42-.166 1.051-.361 2.221-.421 1.275-.045 1.65-.06 4.859-.06l.045.03zm0 3.678c-3.405 0-6.162 2.76-6.162 6.162 0 3.405 2.76 6.162 6.162 6.162 3.405 0 6.162-2.76 6.162-6.162 0-3.405-2.76-6.162-6.162-6.162zM12 16c-2.21 0-4-1.79-4-4s1.79-4 4-4 4 1.79 4 4-1.79 4-4 4zm7.846-10.405c0 .795-.646 1.44-1.44 1.44-.795 0-1.44-.646-1.44-1.44 0-.794.646-1.439 1.44-1.439.793-.001 1.44.645 1.44 1.439z" />
-                      </svg>
-                    </Link>
-                    <Link
-                      class="link"
-                      href="#"
-                      data-tippy-content="@youtube_handle"
-                    >
-                      <svg
-                        class="h-6 fill-current text-gray-600 hover:text-green-700"
-                        role="img"
-                        xmlns="http://www.w3.org/2000/svg"
-                        viewBox="0 0 24 24"
-                      >
-                        <title>YouTube</title>
-                        <path d="M23.495 6.205a3.007 3.007 0 0 0-2.088-2.088c-1.87-.501-9.396-.501-9.396-.501s-7.507-.01-9.396.501A3.007 3.007 0 0 0 .527 6.205a31.247 31.247 0 0 0-.522 5.805 31.247 31.247 0 0 0 .522 5.783 3.007 3.007 0 0 0 2.088 2.088c1.868.502 9.396.502 9.396.502s7.506 0 9.396-.502a3.007 3.007 0 0 0 2.088-2.088 31.247 31.247 0 0 0 .5-5.783 31.247 31.247 0 0 0-.5-5.805zM9.609 15.601V8.408l6.264 3.602z" />
-                      </svg>
-                    </Link>
-                  </div>
-                </div>
+          <div className="flex flex-col gap-7 sm:flex-row sm:items-center sm:gap-9">
+            <SafeImage
+              src={author.avatar}
+              fallback="/images/avatar-default.svg"
+              alt={`Portrait of ${author.name}`}
+              loading="eager"
+              className="h-36 w-36 shrink-0 rounded-2xl object-cover shadow-paper ring-1 ring-ink/10 sm:h-44 sm:w-44"
+            />
+            <div className="min-w-0">
+              <p className="eyebrow">Contributing writer</p>
+              <h1 className="mt-3 font-display text-4xl font-semibold tracking-[-0.03em] text-ink sm:text-5xl">
+                {author.name}
+              </h1>
+              <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink-500 sm:text-lg">
+                {author.bio || "This writer has not added a bio yet."}
+              </p>
+              <div className="mt-6 flex flex-wrap items-center gap-3">
+                <Link
+                  to={`/contact?subject=${encodeURIComponent(`A note for ${author.name}`)}`}
+                  className="btn-primary"
+                >
+                  Get in touch
+                </Link>
+                {isOwnProfile && (
+                  <Link to="/dashboard/profile" className="btn-secondary">
+                    <EditIcon className="h-4 w-4" />
+                    Edit profile
+                  </Link>
+                )}
+                {!isLoadingArticles && (
+                  <span className="ml-1 text-sm text-ink-500">
+                    {totalStories} {totalStories === 1 ? "story" : "stories"}
+                  </span>
+                )}
               </div>
             </div>
-            <h1 class="text-center text-[32px] font-bold">Author Works</h1>
-            <div class="grid gap-5 md:grid-cols-2 lg:grid-cols-3 p-2 xl:p-5 overflow-hidden">
-              {articles?.map((article) => (
-                <Article
-                  key={article.id}
-                  id={article._id}
-                  title={article.title}
-                  summary={article.summary}
-                  content={article.content}
-                  image={article.image}
-                  author={article.authorName}
-                  authorId={article.author}
-                />
+          </div>
+        </div>
+      </section>
+
+      <section id="author-works" className="container-page scroll-mt-24 py-12 sm:py-16">
+        <div className="flex items-end justify-between gap-4 border-b border-ink/15 pb-6">
+          <div>
+            <p className="eyebrow">Selected work</p>
+            <h2 className="mt-3 font-display text-4xl font-semibold tracking-[-0.025em] text-ink">
+              Stories by {author.name.split(" ")[0]}
+            </h2>
+          </div>
+        </div>
+
+        <div className="mt-9">
+          {articlesError ? (
+            <ErrorState
+              title="Stories are temporarily out of reach"
+              message={getErrorMessage(articlesError, "We couldn't load this author's stories.")}
+              onRetry={refetchArticles}
+            />
+          ) : isLoadingArticles ? (
+            <ArticleGridSkeleton />
+          ) : articles.length === 0 ? (
+            <EmptyState
+              icon={<FileTextIcon />}
+              title="No stories published yet"
+              description={
+                isOwnProfile
+                  ? "Your byline is ready when you are. Share your first story."
+                  : `${author.name} hasn't published a story yet. Check back soon.`
+              }
+              actionLabel={isOwnProfile ? "Write a story" : undefined}
+              actionTo={isOwnProfile ? "/create" : undefined}
+            />
+          ) : (
+            <div
+              className={`grid gap-x-7 gap-y-14 sm:grid-cols-2 lg:grid-cols-3 ${
+                isFetchingArticles ? "opacity-60" : ""
+              } transition-opacity`}
+            >
+              {articles.map((article) => (
+                <ArticleCard key={article._id} article={article} />
               ))}
             </div>
-          </div>
-        </>
-      )}
+          )}
+        </div>
+
+        {!articlesError && articleData && (
+          <Pagination
+            page={articleData.page}
+            pages={articleData.pages}
+            onChange={changePage}
+            label="Author stories pagination"
+          />
+        )}
+      </section>
     </>
   );
 };

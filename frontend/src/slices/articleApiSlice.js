@@ -1,53 +1,65 @@
 import { apiSlice } from "./apiSlice";
-const ARTICLE_URL = "/api/articles";
+
+const ARTICLE_URL = "/articles";
 
 export const articleApiSlice = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     createArticle: builder.mutation({
       query: (data) => ({
-        url: `${ARTICLE_URL}`,
+        url: ARTICLE_URL,
         method: "POST",
         body: data,
       }),
-      invalidatesTags: ["Article"],
+      invalidatesTags: ["Article", "Stats"],
     }),
     getArticles: builder.query({
-      query: () => ({
-        url: `${ARTICLE_URL}`,
-        method: "GET",
+      query: ({ page = 1, limit = 9, search = "" } = {}) => ({
+        url: ARTICLE_URL,
+        params: { page, limit, ...(search ? { search } : {}) },
       }),
+      providesTags: ["Article"],
     }),
     getArticleById: builder.query({
-      query: (articleId) => ({
-        url: `${ARTICLE_URL}/${articleId}`,
-        method: "GET",
-      }),
+      query: (articleId) => `${ARTICLE_URL}/${articleId}`,
+      providesTags: (_result, _error, articleId) => [
+        { type: "Article", id: articleId },
+      ],
     }),
     getArticleByAuthorId: builder.query({
-      query: (authorId) => ({
+      query: ({ authorId, page = 1, limit = 6 }) => ({
         url: `${ARTICLE_URL}/author/${authorId}`,
-        method: "GET",
+        params: { page, limit },
       }),
+      providesTags: ["Article"],
     }),
-
+    getArticleStats: builder.query({
+      query: () => `${ARTICLE_URL}/stats/overview`,
+      providesTags: ["Stats"],
+    }),
     updateArticle: builder.mutation({
-      query: (data) => ({
-        url: `${ARTICLE_URL}/${data.id}/update`,
+      query: ({ id, ...data }) => ({
+        url: `${ARTICLE_URL}/${id}`,
         method: "PUT",
         body: data,
       }),
-      invalidatesTags: ["Article"],
+      invalidatesTags: ["Article", "Stats"],
     }),
-    
     deleteArticle: builder.mutation({
       query: (articleId) => ({
-        url: `${ARTICLE_URL}/${articleId}/delete`,
+        url: `${ARTICLE_URL}/${articleId}`,
         method: "DELETE",
       }),
-      providesTags: ["Article"],
+      invalidatesTags: ["Article", "Stats"],
     }),
   }),
 });
 
-export const { useCreateArticleMutation, useGetArticlesQuery, useDeleteArticleMutation, useGetArticleByIdQuery , useUpdateArticleMutation, useGetArticleByAuthorIdQuery} =
-  articleApiSlice;
+export const {
+  useCreateArticleMutation,
+  useGetArticlesQuery,
+  useDeleteArticleMutation,
+  useGetArticleByIdQuery,
+  useUpdateArticleMutation,
+  useGetArticleByAuthorIdQuery,
+  useGetArticleStatsQuery,
+} = articleApiSlice;

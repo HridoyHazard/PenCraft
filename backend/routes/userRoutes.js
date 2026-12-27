@@ -1,4 +1,4 @@
-import express from 'express';
+import express from "express";
 import {
   authUser,
   registerUser,
@@ -7,19 +7,22 @@ import {
   getUserById,
   getUserProfile,
   updateUserProfile,
-} from '../controllers/userController.js';
-import { protect } from '../middleware/authMiddleware.js';
+} from "../controllers/userController.js";
+import { protect } from "../middleware/authMiddleware.js";
+import { authLimiter } from "../middleware/rateLimit.js";
 
 const router = express.Router();
 
-router.get('/', getUsers);
-router.get('/:id', getUserById);
-router.post('/', registerUser);
-router.post('/auth', authUser);
-router.post('/logout', logoutUser);
+// Static routes must be declared before "/:id" so "profile" is not parsed as an id.
 router
-  .route('/profile')
+  .route("/profile")
   .get(protect, getUserProfile)
   .put(protect, updateUserProfile);
+
+router.get("/", getUsers);
+router.post("/", authLimiter, registerUser);
+router.post("/auth", authLimiter, authUser);
+router.post("/logout", logoutUser);
+router.get("/:id", getUserById);
 
 export default router;

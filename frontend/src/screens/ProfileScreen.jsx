@@ -1,224 +1,409 @@
-import { useState, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { toast } from "react-toastify";
-import Loader from "../components/Loader";
-import { useUpdateUserMutation } from "../slices/usersApiSlice";
-import { useGetUserByIdQuery } from "../slices/usersApiSlice";
-import { useUploadImageMutation } from "../slices/uploadApiSlice";
+import ErrorState from "../components/ErrorState";
+import { ArrowUpRightIcon, UploadIcon } from "../components/Icons";
+import { PageLoader } from "../components/Loader";
+import PasswordInput from "../components/PasswordInput";
+import SafeImage from "../components/SafeImage";
+import useDocumentTitle from "../hooks/useDocumentTitle";
 import { setCredentials } from "../slices/authSlice";
+import { useUploadImageMutation } from "../slices/uploadApiSlice";
+import {
+  useGetProfileQuery,
+  useUpdateProfileMutation,
+} from "../slices/usersApiSlice";
+import { getErrorMessage } from "../utils/format";
+import {
+  validateEmail,
+  validateImageFile,
+  validatePassword,
+} from "../utils/validation";
+
+const DEFAULT_AVATAR = "/images/avatar-default.svg";
 
 const ProfileScreen = () => {
-  
-  const [email, setEmail] = useState("");
-  const [name, setName] = useState("");
+  const dispatch = useDispatch();
+  const { userInfo } = useSelector((state) => state.auth);
+  const {
+    data: profile,
+    isLoading,
+    error,
+    refetch,
+  } = useGetProfileQuery();
+  const [updateProfile, { isLoading: isSaving }] = useUpdateProfileMutation();
+  const [uploadImage, { isLoading: isUploading }] = useUploadImageMutation();
+  const fileInputRef = useRef(null);
+
+  const [name, setName] = useState(userInfo?.name || "");
+  const [email, setEmail] = useState(userInfo?.email || "");
+  const [bio, setBio] = useState(userInfo?.bio || "");
+  const [avatar, setAvatar] = useState(userInfo?.avatar || "");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [bio, setBio] = useState("");
-  const [avatar, setAvatar] = useState("");
+  const [errors, setErrors] = useState({});
+  const [formError, setFormError] = useState("");
 
-  const dispatch = useDispatch();
-
-  const { userInfo } = useSelector((state) => state.auth);
-
-  const [updateProfile, { isLoading }] = useUpdateUserMutation();
-
-  const [uploadImage] = useUploadImageMutation();
-
-  const { data: user, refetch } = useGetUserByIdQuery(userInfo._id);
-
-  const uploadFileHandler = async (e) => {
-    const formData = new FormData();
-    formData.append("image", e.target.files[0]);
-    try {
-      const res = await uploadImage(formData).unwrap();
-      console.log(res);
-      toast.success(res.message);
-      setAvatar(res.image);
-      console.log(avatar);
-    } catch (err) {
-      toast.error(err?.data?.message || err.error);
-    }
-  };
+  useDocumentTitle("Profile settings");
 
   useEffect(() => {
-    setName(userInfo.name);
-    setEmail(userInfo.email);
-    setBio(user?.bio);
-  }, [userInfo.email, userInfo.name, user?.bio]);
+    if (!profile) return;
+    setName(profile.name || "");
+    setEmail(profile.email || "");
+    setBio(profile.bio || "");
+    setAvatar(profile.avatar || "");
+  }, [profile]);
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (password !== confirmPassword) {
-      toast.error("Passwords do not match");
-    } else {
-      try {
-        const res = await updateProfile({
-          _id: userInfo._id,
-          name,
-          email,
-          password,
-          bio,
-          avatar,
-        }).unwrap();
-        console.log(res);
-        dispatch(setCredentials(res));
-        refetch();
-        toast.success("Profile updated successfully");
-      } catch (err) {
-        toast.error(err?.data?.message || err.error);
-      }
+  if (isLoading) return <PageLoader label="Loading profile settings" />;
+
+  if (error || !profile) {
+    return (
+      <ErrorState
+        title="We couldn't load your profile"
+        message={getErrorMessage(error, "Please try again in a moment.")}
+        onRetry={refetch}
+      />
+    );
+  }
+
+  const clearError = (field) => {
+    if (errors[field]) setErrors((current) => ({ ...current, [field]: "" }));
+  };
+
+  const handleUpload = async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    const validationError = validateImageFile(file);
+    if (validationError) {
+      toast.error(validationError);
+      event.target.value = "";
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append("image", file);
+
+    try {
+      const response = await uploadImage(formData).unwrap();
+      setAvatar(response.image);
+      toast.success("Photo uploaded. Save changes to keep it.");
+    } catch (uploadError) {
+      toast.error(getErrorMessage(uploadError, "Photo upload failed"));
+    } finally {
+      if (fileInputRef.current) fileInputRef.current.value = "";
     }
   };
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    setFormError("");
+
+    const nextErrors = {};
+    if (name.trim().length < 2) nextErrors.name = "Name must be at least 2 characters";
+    if (!validateEmail(email)) nextErrors.email = "Enter a valid email address";
+    if (bio.length > 300) nextErrors.bio = "Bio must be 300 characters or fewer";
+
+    if (password) {
+      const passwordError = validatePassword(password);
+      if (passwordError) nextErrors.password = passwordError;
+      if (password !== confirmPassword) {
+        nextErrors.confirmPassword = "Passwords do not match";
+      }
+    }
+
+    setErrors(nextErrors);
+    const firstError = Object.keys(nextErrors)[0];
+    if (firstError) {
+      document.getElementById(`profile-${firstError}`)?.focus();
+      return;
+    }
+
+    const payload = {
+      name: name.trim(),
+      email: email.trim(),
+      bio: bio.trim(),
+      avatar,
+    };
+    if (password) payload.password = password;
+
+    try {
+      const updated = await updateProfile(payload).unwrap();
+      dispatch(setCredentials(updated));
+      setPassword("");
+      setConfirmPassword("");
+      setErrors({});
+      toast.success("Profile updated");
+    } catch (saveError) {
+      const message = getErrorMessage(saveError, "Unable to save your profile");
+      setFormError(message);
+      toast.error(message);
+    }
+  };
+
+  const isBusy = isSaving || isUploading;
+  const displayName = name.trim() || "Your name";
+  const displayBio = bio.trim() || "Add a short bio so readers know a little about you.";
+
   return (
-    <div class="w-full flex flex-col gap-5 px-3 md:px-16 lg:px-28 md:flex-row text-[#161931]">
-      <main class="w-full min-h-screen mx-auto py-1 md:w-2/3 lg:w-3/4">
-        <div class="p-2 md:p-4">
-          <div class="w-full px-6 pb-8 mt-8 sm:max-w-xl sm:rounded-lg">
-            <h2 class="pl-6 text-2xl font-bold sm:text-xl text-center">
-              Public Profile
+    <div>
+      <header>
+        <p className="eyebrow">Account</p>
+        <h1 className="mt-3 font-display text-4xl font-semibold tracking-[-0.03em] text-ink sm:text-5xl">
+          Profile settings
+        </h1>
+        <p className="mt-2 max-w-2xl text-ink-500">
+          Shape how you appear to readers and keep your sign-in details up to date.
+        </p>
+      </header>
+
+      <div className="mt-8 grid gap-6 xl:grid-cols-[minmax(0,1fr)_19rem]">
+        <form onSubmit={handleSubmit} noValidate className="surface-card p-5 sm:p-8">
+          {formError && (
+            <div
+              role="alert"
+              className="mb-6 rounded-xl border border-clay-500/25 bg-clay-50 px-4 py-3 text-sm font-medium text-clay-700"
+            >
+              {formError}
+            </div>
+          )}
+
+          <section>
+            <h2 className="font-display text-2xl font-semibold text-ink">
+              Public profile
             </h2>
-            <form onSubmit={handleSubmit}>
-              <div class="grid max-w-2xl mx-auto mt-8">
-                <div class="flex flex-col items-center justify-center space-y-5 sm:flex-row sm:space-y-0">
-                  <img
-                    class="object-cover w-40 h-40 p-1 rounded-full ring-2 ring-indigo-300 dark:ring-indigo-500"
-                    src={user && user.avatar}
-                    alt="Bordered avatar"
-                  />
+            <p className="mt-1.5 text-sm leading-relaxed text-ink-500">
+              Your name, photo, and bio appear on your author page and beside
+              your stories. Your email stays private.
+            </p>
+          </section>
 
-                  <div class="rounded-md border border-indigo-500 bg-gray-50 shadow-md w-36">
-                    <label
-                      for="upload"
-                      class="flex flex-col items-center gap-2 cursor-pointer"
-                    >
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        class="h-10 w-10 fill-white stroke-indigo-500"
-                        viewBox="0 0 24 24"
-                        stroke="currentColor"
-                        stroke-width="2"
-                      >
-                        <path
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          d="M9 13h6m-3-3v6m5 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-                        />
-                      </svg>
-                      <span class="text-gray-600 font-medium">
-                        Change Image
-                      </span>
-                    </label>
-                    <input
-                      id="upload"
-                      type="file"
-                      onChange={uploadFileHandler}
-                      class="hidden"
-                    />
-                  </div>
-                </div>
-
-                <div class="items-center text-[#202142]">
-                  <div class="flex flex-col items-center w-full mb-2 space-x-0 space-y-2 sm:flex-row sm:space-x-4 sm:space-y-0 sm:mb-6">
-                    <div class="w-full">
-                      <label
-                        for="first_name"
-                        class="block mb-2 text-sm font-medium text-indigo-900 "
-                      >
-                        Your Username
-                      </label>
-                      <input
-                        type="text"
-                        id="first_name"
-                        class="border border-indigo-300 text-indigo-900 text-sm rounded-lg focus:ring-indigo-500 focus:border-indigo-500 block w-full p-2.5 "
-                        placeholder="Your first name"
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        required
-                      />
-                    </div>
-                  </div>
-                  <div class="mb-2 sm:mb-6">
-                    <label
-                      for="email"
-                      class="block mb-2 text-sm font-medium text-indigo-900 "
-                    >
-                      Your email
-                    </label>
-                    <input
-                      type="email"
-                      id="email"
-                      class="border border-indigo-300 text-indigo-900 text-sm rounded-lg focus:ring-indigo-500 focus:border-indigo-500 block w-full p-2.5 "
-                      placeholder="your.email@mail.com"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      required
-                    />
-                  </div>
-                  <div class="mb-2 sm:mb-6">
-                    <label
-                      for="profession"
-                      class="block mb-2 text-sm font-medium text-indigo-900 "
-                    >
-                      Password
-                    </label>
-                    <input
-                      type="text"
-                      id="password"
-                      class=" border border-indigo-300 text-indigo-900 text-sm rounded-lg focus:ring-indigo-500 focus:border-indigo-500 block w-full p-2.5 "
-                      placeholder="enter new password"
-                      onChange={(e) => {
-                        setPassword(e.target.value);
-                      }}
-                    />
-                  </div>
-                  <div class="mb-2 sm:mb-6">
-                    <label
-                      for="cpassword"
-                      class="block mb-2 text-sm font-medium text-indigo-900 "
-                    >
-                      Confirm Password
-                    </label>
-                    <input
-                      type="text"
-                      id="profession"
-                      class=" border border-indigo-300 text-indigo-900 text-sm rounded-lg focus:ring-indigo-500 focus:border-indigo-500 block w-full p-2.5 "
-                      placeholder="enter confirm password"
-                      onChange={(e) => {
-                        setConfirmPassword(e.target.value);
-                      }}
-                    />
-                  </div>
-                  <div class="mb-6">
-                    <label
-                      for="message"
-                      class="block mb-2 text-sm font-medium text-indigo-900 "
-                    >
-                      Bio
-                    </label>
-                    <textarea
-                      id="message"
-                      rows="4"
-                      class="block p-2.5 w-full text-sm text-indigo-900  rounded-lg border border-indigo-300 focus:ring-indigo-500 focus:border-indigo-500 "
-                      placeholder="Write your bio here..."
-                      value={bio}
-                      onChange={(e) => setBio(e.target.value)}
-                    ></textarea>
-                  </div>{" "}
-                  <div class="flex justify-end">
-                    <button
-                      type="submit"
-                      class="text-white bg-indigo-700  hover:bg-indigo-800 focus:ring-4 focus:outline-none focus:ring-indigo-300 font-medium rounded-lg text-sm w-full sm:w-auto px-5 py-2.5 text-center dark:bg-indigo-600 dark:hover:bg-indigo-700 dark:focus:ring-indigo-800"
-                    >
-                      Save
-                    </button>
-                  </div>
-                </div>
+          <div className="mt-6 flex flex-col gap-5 border-b border-ink/10 pb-7 sm:flex-row sm:items-center">
+            <SafeImage
+              src={avatar}
+              fallback={DEFAULT_AVATAR}
+              alt="Profile photo preview"
+              loading="eager"
+              className="h-24 w-24 shrink-0 rounded-2xl object-cover shadow-paper ring-1 ring-ink/10"
+            />
+            <div>
+              <p className="text-sm font-semibold text-ink">Profile photo</p>
+              <p className="field-hint mt-1">
+                JPG, PNG, or WebP, up to 5 MB. Square images work best.
+              </p>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className={`btn-secondary btn-sm cursor-pointer ${
+                    isUploading ? "pointer-events-none opacity-60" : ""
+                  }`}
+                  disabled={isUploading}
+                >
+                  <UploadIcon className="h-4 w-4" />
+                  {isUploading ? "Uploading…" : "Upload photo"}
+                </button>
+                <input
+                  ref={fileInputRef}
+                  id="profile-photo"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="sr-only"
+                  aria-label="Upload profile photo"
+                  onChange={handleUpload}
+                  disabled={isUploading}
+                  tabIndex={-1}
+                />
+                {avatar && avatar !== DEFAULT_AVATAR && (
+                  <button
+                    type="button"
+                    className="btn-ghost btn-sm"
+                    onClick={() => setAvatar("")}
+                    disabled={isUploading}
+                  >
+                    Use default
+                  </button>
+                )}
               </div>
-            </form>
-            {isLoading && <Loader />}
+            </div>
           </div>
-        </div>
-      </main>
+
+          <div className="mt-7 grid gap-5 sm:grid-cols-2">
+            <div>
+              <label htmlFor="profile-name" className="field-label">
+                Display name
+              </label>
+              <input
+                id="profile-name"
+                name="name"
+                type="text"
+                autoComplete="name"
+                value={name}
+                onChange={(event) => {
+                  setName(event.target.value);
+                  clearError("name");
+                }}
+                maxLength={60}
+                required
+                aria-invalid={errors.name ? "true" : undefined}
+                aria-describedby={errors.name ? "profile-name-error" : undefined}
+                className={`input ${errors.name ? "input-error" : ""}`}
+              />
+              {errors.name && (
+                <p id="profile-name-error" className="field-error" role="alert">
+                  {errors.name}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label htmlFor="profile-email" className="field-label">
+                Email address
+              </label>
+              <input
+                id="profile-email"
+                name="email"
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                value={email}
+                onChange={(event) => {
+                  setEmail(event.target.value);
+                  clearError("email");
+                }}
+                required
+                aria-invalid={errors.email ? "true" : undefined}
+                aria-describedby={errors.email ? "profile-email-error" : undefined}
+                className={`input ${errors.email ? "input-error" : ""}`}
+              />
+              {errors.email && (
+                <p id="profile-email-error" className="field-error" role="alert">
+                  {errors.email}
+                </p>
+              )}
+            </div>
+
+            <div className="sm:col-span-2">
+              <div className="flex items-baseline justify-between gap-4">
+                <label htmlFor="profile-bio" className="field-label">
+                  Bio
+                </label>
+                <span className="text-xs text-ink-400" aria-hidden="true">
+                  {bio.length}/300
+                </span>
+              </div>
+              <textarea
+                id="profile-bio"
+                name="bio"
+                rows={4}
+                value={bio}
+                onChange={(event) => {
+                  setBio(event.target.value);
+                  clearError("bio");
+                }}
+                maxLength={300}
+                placeholder="What do you write about? What should readers know?"
+                aria-invalid={errors.bio ? "true" : undefined}
+                aria-describedby={errors.bio ? "profile-bio-error" : "profile-bio-hint"}
+                className={`input resize-y leading-relaxed ${errors.bio ? "input-error" : ""}`}
+              />
+              {errors.bio ? (
+                <p id="profile-bio-error" className="field-error" role="alert">
+                  {errors.bio}
+                </p>
+              ) : (
+                <p id="profile-bio-hint" className="field-hint">
+                  A sentence or two is plenty.
+                </p>
+              )}
+            </div>
+          </div>
+
+          <section className="mt-8 border-t border-ink/10 pt-7">
+            <h2 className="font-display text-2xl font-semibold text-ink">
+              Change password
+            </h2>
+            <p className="mt-1.5 text-sm leading-relaxed text-ink-500">
+              Leave both fields blank to keep your current password.
+            </p>
+            <div className="mt-5 grid gap-5 sm:grid-cols-2">
+              <PasswordInput
+                id="profile-password"
+                name="new-password"
+                label="New password"
+                value={password}
+                onChange={(event) => {
+                  setPassword(event.target.value);
+                  clearError("password");
+                }}
+                autoComplete="new-password"
+                placeholder="At least 8 characters"
+                hint="Include a letter and a number."
+                error={errors.password}
+                required={false}
+              />
+              <PasswordInput
+                id="profile-confirmPassword"
+                name="confirm-password"
+                label="Confirm new password"
+                value={confirmPassword}
+                onChange={(event) => {
+                  setConfirmPassword(event.target.value);
+                  clearError("confirmPassword");
+                }}
+                autoComplete="new-password"
+                placeholder="Type it again"
+                error={errors.confirmPassword}
+                required={false}
+              />
+            </div>
+          </section>
+
+          <div className="mt-8 flex flex-col-reverse gap-3 border-t border-ink/10 pt-6 sm:flex-row sm:items-center sm:justify-end">
+            <Link to="/dashboard" className="btn-ghost justify-center">
+              Cancel
+            </Link>
+            <button
+              type="submit"
+              className="btn-primary min-w-36"
+              disabled={isBusy}
+              aria-busy={isBusy}
+            >
+              {isBusy ? "Saving…" : "Save changes"}
+            </button>
+          </div>
+        </form>
+
+        <aside className="surface-card h-fit p-6 xl:sticky xl:top-24">
+          <p className="eyebrow">Reader preview</p>
+          <SafeImage
+            src={avatar}
+            fallback={DEFAULT_AVATAR}
+            alt=""
+            className="mt-5 h-20 w-20 rounded-2xl object-cover shadow-paper ring-1 ring-ink/10"
+          />
+          <h2 className="mt-4 break-words font-display text-2xl font-semibold text-ink">
+            {displayName}
+          </h2>
+          <p className="mt-2 break-words text-sm leading-relaxed text-ink-500">
+            {displayBio}
+          </p>
+          <Link
+            to={`/authors/${userInfo._id}`}
+            className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-clay-700 transition hover:text-clay-600"
+          >
+            View public profile
+            <ArrowUpRightIcon className="h-4 w-4" />
+          </Link>
+          <div className="mt-5 border-t border-ink/10 pt-4">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-400">
+              Private sign-in
+            </p>
+            <p className="mt-1.5 break-words text-xs text-ink-600">{email}</p>
+          </div>
+        </aside>
+      </div>
     </div>
   );
 };

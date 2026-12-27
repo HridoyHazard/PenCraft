@@ -11,6 +11,17 @@ node_modules
 dist
 dist-ssr
 *.local
+coverage
+artifacts
+
+# Local environment files (never commit credentials)
+.env
+.env.*
+!.env.example
+
+# User-uploaded media
+uploads/*
+!uploads/photo upload here.txt
 
 # Editor directories and files
 .vscode/*
